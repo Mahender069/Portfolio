@@ -33,7 +33,7 @@ export default function Projects() {
                 <a
                   href={p.links.github}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   aria-label={`Open ${p.title} on GitHub`}
                   className={LINK_STYLES}
                 >
@@ -45,7 +45,7 @@ export default function Projects() {
                 <a
                   href={p.links.demo}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   aria-label={`Open ${p.title} live`}
                   className={LINK_STYLES}
                 >

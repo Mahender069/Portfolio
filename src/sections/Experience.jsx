@@ -1,4 +1,3 @@
-import { HiOutlineArrowUpRight } from 'react-icons/hi2'
 import { experiences } from '../constants/data'
 
 export default function Experience() {
@@ -35,14 +34,6 @@ export default function Experience() {
           </div>
         ))}
       </div>
-      {/* TODO: Wire this to a full experience list or page once more entries exist. */}
-      <button
-        type="button"
-        className="mt-8 inline-flex h-9 items-center gap-2 rounded-[10px] border border-neutral-200 bg-white px-3 font-sans text-body uppercase text-neutral-700 transition-colors duration-200 hover:bg-neutral-50 hover:text-neutral-900"
-      >
-        Show all work experiences
-        <HiOutlineArrowUpRight className="h-2.5 w-2.5" />
-      </button>
     </section>
   )
 }

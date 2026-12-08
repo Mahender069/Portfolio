@@ -2,7 +2,8 @@ import { useState, useEffect, useCallback } from 'react'
 import { flushSync } from 'react-dom'
 import Dock from './components/Dock'
 import MainLayout from './layouts/MainLayout'
-import { playWaterDrop } from './utils/clickSound'
+import usePixelTransition from './hooks/usePixelTransition'
+import { playClickSound } from './utils/clickSound'
 import Hero from './sections/Hero'
 import Experience from './sections/Experience'
 import Projects from './sections/Projects'
@@ -15,7 +16,10 @@ const SITE_TITLE = 'Mahender'
 
 function getInitialTheme() {
   if (typeof window === 'undefined') return 'dark'
-  const stored = localStorage.getItem('theme')
+  let stored = null
+  try {
+    stored = localStorage.getItem('theme')
+  } catch {}
   if (stored === 'light' || stored === 'dark') return stored
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
 }
@@ -33,6 +37,7 @@ function syncTheme(theme) {
 
 export default function App() {
   const [theme, setThemeState] = useState(getInitialTheme)
+  const { run: runPixelTransition } = usePixelTransition()
 
   useEffect(() => {
     syncTheme(theme)
@@ -53,62 +58,81 @@ export default function App() {
   useEffect(() => {
     const onClick = (e) => {
       if (!e.isTrusted) return
-      if (e.target && e.target.closest('a, button, [role="button"], input, select, textarea')) {
-        playWaterDrop()
-      }
+      playClickSound(e.clientX)
     }
-    document.addEventListener('click', onClick)
-    return () => document.removeEventListener('click', onClick)
+    document.addEventListener('click', onClick, { capture: true })
+    return () => document.removeEventListener('click', onClick, { capture: true })
   }, [])
 
-  const toggleTheme = useCallback(
-    (event) => {
-      const next = theme === 'dark' ? 'light' : 'dark'
-      const root = document.documentElement
-      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      const rect = event?.currentTarget?.getBoundingClientRect?.()
-      const fromPointer = Boolean(event && (event.detail > 0 || event.clientX || event.clientY))
-      const x = fromPointer ? event.clientX : rect ? rect.left + rect.width / 2 : null
-      const y = fromPointer ? event.clientY : rect ? rect.top + rect.height / 2 : null
-      const useTransition = document.startViewTransition && !reduce && x !== null
+  useEffect(() => {
+    let timeoutId = null
+    let idleId = null
 
-      if (!useTransition) {
+    const loadSwarm = () => {
+      if (document.querySelector('script[data-swarm-cursors]')) return
+      const script = document.createElement('script')
+      script.src = '/swarm-cursors.js'
+      script.async = true
+      script.dataset.swarmCursors = ''
+      document.body.appendChild(script)
+    }
+
+    if ('requestIdleCallback' in window) {
+      idleId = window.requestIdleCallback(loadSwarm, { timeout: 5000 })
+    } else {
+      timeoutId = window.setTimeout(loadSwarm, 3000)
+    }
+
+    return () => {
+      if (idleId && 'cancelIdleCallback' in window) window.cancelIdleCallback(idleId)
+      if (timeoutId) window.clearTimeout(timeoutId)
+    }
+  }, [])
+
+  const toggleTheme = useCallback(() => {
+    const next = theme === 'dark' ? 'light' : 'dark'
+    const root = document.documentElement
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+    const applyImmediately = () => {
+      root.classList.add('theme-vt')
+      flushSync(() => setThemeState(next))
+      syncTheme(next)
+      requestAnimationFrame(() => root.classList.remove('theme-vt'))
+    }
+
+    if (reduce || typeof document.startViewTransition !== 'function') {
+      applyImmediately()
+      return
+    }
+
+    runPixelTransition({
+      applyTheme: () => {
         root.classList.add('theme-vt')
         flushSync(() => setThemeState(next))
         syncTheme(next)
-        requestAnimationFrame(() => root.classList.remove('theme-vt'))
-        return
-      }
-
-      const radius = Math.hypot(
-        Math.max(x, window.innerWidth - x),
-        Math.max(y, window.innerHeight - y)
-      )
-      root.style.setProperty('--vt-x', `${x}px`)
-      root.style.setProperty('--vt-y', `${y}px`)
-      root.style.setProperty('--vt-r', `${radius}px`)
-      root.classList.add('theme-vt')
-
-      const transition = document.startViewTransition(() => {
-        flushSync(() => setThemeState(next))
-        syncTheme(next)
-      })
-
-      transition.finished.finally(() => {
+      },
+      onDone: () => {
         root.classList.remove('theme-vt')
-        root.style.removeProperty('--vt-x')
-        root.style.removeProperty('--vt-y')
-        root.style.removeProperty('--vt-r')
-      })
-    },
-    [theme]
-  )
+      },
+    })
+  }, [theme, runPixelTransition])
 
   return (
     <>
+      <a
+        href="#content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[200] focus:rounded-lg focus:border focus:border-[var(--border)] focus:bg-[var(--surface)] focus:px-4 focus:py-2 focus:font-mono focus:text-meta focus:text-[var(--foreground)]"
+      >
+        Skip to content
+      </a>
       <Dock onToggleTheme={toggleTheme} theme={theme} />
       <MainLayout>
-        <main className="flex w-full flex-1 flex-col gap-12 md:gap-16">
+        <main
+          id="content"
+          tabIndex={-1}
+          className="flex w-full flex-1 flex-col gap-12 md:gap-16"
+        >
           <Hero />
           <Experience />
           <Projects />

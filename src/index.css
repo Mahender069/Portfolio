@@ -1,4 +1,19 @@
-@import url('https://fonts.googleapis.com/css2?family=Geist:ital,wght@0,100..900;1,100..900&family=Geist+Mono:ital,wght@0,100..900;1,100..900&display=swap');
+@font-face {
+  font-family: 'Geist';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/geist-latin.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Geist Mono';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/geist-mono-latin.woff2') format('woff2');
+}
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -45,18 +60,14 @@
     scroll-behavior: smooth;
   }
 
-  html {
-  transition: background-color 400ms ease, color 400ms ease, border-color 400ms ease;
-}
-
-body {
-  @apply bg-white text-neutral-800 antialiased;
-  font-family: 'Geist', sans-serif;
-  overflow-x: clip;
-  background-color: var(--background);
-  color: var(--foreground);
-  transition: background-color 400ms ease, color 400ms ease;
-}
+  body {
+    @apply antialiased;
+    font-family: 'Geist', sans-serif;
+    overflow-x: clip;
+    background-color: var(--background);
+    color: var(--foreground);
+    transition: background-color 400ms ease, color 400ms ease;
+  }
 
   ::selection {
     background: var(--border);
@@ -278,15 +289,22 @@ html.theme-vt *::after {
 }
 
 ::view-transition-new(root) {
-  animation: theme-reveal 650ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: theme-hold var(--theme-duration, 1050ms) linear both;
+  -webkit-mask-image: var(--theme-mask);
+  mask-image: var(--theme-mask);
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: 0 0;
+  mask-position: 0 0;
+  image-rendering: pixelated;
 }
 
-@keyframes theme-reveal {
-  from {
-    clip-path: circle(0px at var(--vt-x, 50%) var(--vt-y, 50%));
-  }
+@keyframes theme-hold {
+  from,
   to {
-    clip-path: circle(var(--vt-r, 150vmax) at var(--vt-x, 50%) var(--vt-y, 50%));
+    opacity: 1;
   }
 }
 

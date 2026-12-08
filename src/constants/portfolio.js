@@ -1,7 +1,7 @@
 export const profile = {
   name: 'Mahender',
   initials: 'M',
-  image: '/profile.jpg',
+  image: '/profile-176.jpg',
   subtitle: 'Backend Developer & AI Engineer',
   tagline:
     'I craft scalable backend systems and build intelligent AI-powered solutions that ship.',

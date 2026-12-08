@@ -98,7 +98,7 @@ export default function Contact() {
                 key={social.label}
                 href={social.href}
                 target={isExternal ? '_blank' : undefined}
-                rel={isExternal ? 'noreferrer' : undefined}
+                rel={isExternal ? 'noopener noreferrer' : undefined}
                 aria-label={social.label}
                 className={
                   isResume

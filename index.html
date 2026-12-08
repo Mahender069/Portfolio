@@ -3,33 +3,109 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#F5F7FA" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#101010" media="(prefers-color-scheme: dark)" />
+    <title>Mahender — Backend &amp; AI Engineer</title>
+    <meta
+      name="description"
+      content="Mahender is a backend developer and AI engineer building scalable APIs and intelligent systems that ship."
+    />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="%SITE_URL%/" />
+
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-    <meta name="theme-color" content="#F5F7FA" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#101010" media="(prefers-color-scheme: dark)" />
-    <meta name="description" content="I craft scalable backend systems and build intelligent AI-powered solutions that ship." />
-    <meta property="og:title" content="Mahender — Backend &amp; AI Engineer" />
-    <meta property="og:description" content="I craft scalable backend systems and build intelligent AI-powered solutions that ship." />
+
+    <link
+      rel="preload"
+      as="image"
+      type="image/webp"
+      imagesrcset="/anime-800.webp 800w, /anime-1600.webp 1600w"
+      imagesizes="(min-width: 768px) 736px, (min-width: 640px) calc(100vw - 48px), calc(100vw - 32px)"
+      fetchpriority="high"
+    />
+    <link
+      rel="preload"
+      href="/fonts/geist-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/fonts/geist-mono-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+
     <meta property="og:type" content="website" />
-    <title>Mahender</title>
+    <meta property="og:site_name" content="Mahender" />
+    <meta property="og:title" content="Mahender — Backend &amp; AI Engineer" />
+    <meta
+      property="og:description"
+      content="Mahender is a backend developer and AI engineer building scalable APIs and intelligent systems that ship."
+    />
+    <meta property="og:url" content="%SITE_URL%/" />
+    <meta property="og:image" content="%SITE_URL%/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Mahender — Backend and AI Engineer portfolio" />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Mahender — Backend &amp; AI Engineer" />
+    <meta
+      name="twitter:description"
+      content="Mahender is a backend developer and AI engineer building scalable APIs and intelligent systems that ship."
+    />
+    <meta name="twitter:image" content="%SITE_URL%/og.png" />
+    <meta name="twitter:creator" content="@Mahender_36" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Person",
+        "name": "Mahender",
+        "jobTitle": "Backend Developer & AI Engineer",
+        "url": "%SITE_URL%/",
+        "image": "%SITE_URL%/profile-176.jpg",
+        "email": "mailto:tnmahender@gmail.com",
+        "sameAs": [
+          "https://github.com/Mahender069",
+          "https://linkedin.com/in/mahenderdev",
+          "https://x.com/Mahender_36"
+        ]
+      }
+    </script>
+
+    <script>
+      (function () {
+        var t = null
+        try {
+          t = localStorage.getItem('theme')
+        } catch (error) {}
+        if (t !== 'light' && t !== 'dark') {
+          t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+        }
+        document.documentElement.setAttribute('data-theme', t)
+        document.documentElement.style.colorScheme = t
+        var c = t === 'dark' ? '#101010' : '#F5F7FA'
+        var metas = document.querySelectorAll('meta[name="theme-color"]')
+        for (var i = 0; i < metas.length; i++) metas[i].setAttribute('content', c)
+      })()
+    </script>
   </head>
   <body>
-    <script>
-      (function() {
-        var t = null;
-        try { t = localStorage.getItem('theme'); } catch(e) {}
-        if (!t) { t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; }
-        document.documentElement.setAttribute('data-theme', t);
-        var c = t === 'dark' ? '#101010' : '#F5F7FA';
-        var metas = document.querySelectorAll('meta[name="theme-color"]');
-        for (var i = 0; i < metas.length; i++) metas[i].setAttribute('content', c);
-      })();
-    </script>
     <div id="root"></div>
+    <noscript>
+      <p>
+        Mahender builds scalable backend systems and AI-powered products. This portfolio needs
+        JavaScript to display; you can reach him at
+        <a href="mailto:tnmahender@gmail.com">tnmahender@gmail.com</a>.
+      </p>
+    </noscript>
     <script type="module" src="/src/main.jsx"></script>
-  <!-- swarm-cursors:start -->
-<script src="/swarm-cursors.js" defer></script>
-<!-- swarm-cursors:end -->
-</body>
+  </body>
 </html>

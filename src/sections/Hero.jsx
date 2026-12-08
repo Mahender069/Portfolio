@@ -50,18 +50,27 @@ export default function Hero() {
       <header>
         <div className="relative">
           <div className="relative overflow-hidden rounded-[14px] border border-[var(--border)] bg-[var(--surface)]">
-            <img
-              src="/anime.jpg"
-              alt="Street scene with utility poles, traffic lights, and clouds against a blue sky"
-              width={2048}
-              height={1366}
-              loading="eager"
-              fetchPriority="high"
-              decoding="async"
-              draggable={false}
-              className="block aspect-[7/3] w-full select-none rounded-[14px] object-cover object-[right_center] transition-[filter] duration-[400ms] ease-[ease] motion-reduce:transition-none"
-              style={{ filter: 'var(--banner-filter)' }}
-            />
+            <picture className="block">
+              <source
+                type="image/webp"
+                srcSet="/anime-800.webp 800w, /anime-1600.webp 1600w"
+                sizes="(min-width: 768px) 736px, (min-width: 640px) calc(100vw - 48px), calc(100vw - 32px)"
+              />
+              <img
+                src="/anime-1600.jpg"
+                srcSet="/anime-800.jpg 800w, /anime-1600.jpg 1600w"
+                sizes="(min-width: 768px) 736px, (min-width: 640px) calc(100vw - 48px), calc(100vw - 32px)"
+                alt="Street scene with utility poles, traffic lights, and clouds against a blue sky"
+                width={1600}
+                height={1067}
+                loading="eager"
+                fetchPriority="high"
+                decoding="async"
+                draggable={false}
+                className="block aspect-[7/3] w-full select-none rounded-[14px] object-cover object-[right_center] transition-[filter] duration-[400ms] ease-[ease] motion-reduce:transition-none"
+                style={{ filter: 'var(--banner-filter)' }}
+              />
+            </picture>
             <div
               aria-hidden="true"
               className="pointer-events-none absolute inset-0"
@@ -79,18 +88,21 @@ export default function Hero() {
             }}
           >
             {profile.image && !imageFailed ? (
-              <img
-                src={profile.image}
-                alt={profile.name}
-                width={88}
-                height={88}
-                loading="eager"
-                decoding="async"
-                onError={() => setImageFailed(true)}
-                draggable={false}
-                className="h-full w-full select-none rounded-full object-cover"
-                style={{ filter: 'var(--avatar-filter)' }}
-              />
+              <picture className="h-full w-full">
+                <source srcSet="/profile-176.webp" type="image/webp" />
+                <img
+                  src={profile.image}
+                  alt={`Portrait of ${profile.name}`}
+                  width={176}
+                  height={176}
+                  loading="eager"
+                  decoding="async"
+                  onError={() => setImageFailed(true)}
+                  draggable={false}
+                  className="h-full w-full select-none rounded-full object-cover"
+                  style={{ filter: 'var(--avatar-filter)' }}
+                />
+              </picture>
             ) : (
               profile.initials
             )}
@@ -158,7 +170,7 @@ export default function Hero() {
                 key={s.label}
                 href={s.href}
                 target={isExternal ? '_blank' : undefined}
-                rel={isExternal ? 'noreferrer' : undefined}
+                rel={isExternal ? 'noopener noreferrer' : undefined}
                 aria-label={s.label}
                 className={
                   isResume
