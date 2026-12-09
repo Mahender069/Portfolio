@@ -1,13 +1,11 @@
 import { useCallback, useEffect, useRef } from 'react'
 
-const REVEAL_MS = 1000
-const WAVE_BIAS = 0.94
-const JITTER = 0.045
-const FEATHER = 0.1
-const CURVE_MAX = 0.14
+const REVEAL_MS = 1800
+const WAVE_BIAS = 0.96
+const JITTER = 0.03
+const FEATHER = 0.2
 
-const easeInOutCubic = (t) =>
-  t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
+const smootherstep = (t) => t * t * t * (t * (t * 6 - 15) + 10)
 
 function noise(col, row, seed) {
   const value = Math.sin(col * 127.1 + row * 311.7 + seed * 74.7) * 43758.5453
@@ -61,26 +59,17 @@ export default function usePixelTransition() {
 
     const image = ctx.createImageData(cols, rows)
     const seed = Math.random() * 997
-    const centerX = vw / 2
-    const centerY = vh / 2
-    const duration = REVEAL_MS + Math.random() * 220
+    const duration = REVEAL_MS + Math.random() * 350
     const thresholds = new Float32Array(total)
 
-    const angle = Math.random() * Math.PI * 2
-    const dirX = Math.cos(angle)
-    const dirY = Math.sin(angle)
-    const extent = Math.abs(dirX) * centerX + Math.abs(dirY) * centerY
-    const perpExtent = Math.abs(dirY) * centerX + Math.abs(dirX) * centerY
-    const curve = (Math.random() * 2 - 1) * CURVE_MAX
+    const diagonal = Math.SQRT1_2
+    const maxExtent = (vw + vh) * diagonal
 
     for (let row = 0; row < rows; row += 1) {
       for (let col = 0; col < cols; col += 1) {
-        const x = (col + 0.5) * cell - centerX
-        const y = (row + 0.5) * cell - centerY
-        const projection = x * dirX + y * dirY
-        const perp = -x * dirY + y * dirX
-        const bow = curve * (perp / perpExtent) ** 2
-        const sweep = Math.min(1, Math.max(0, (projection + extent) / (2 * extent) + bow))
+        const x = (col + 0.5) * cell
+        const y = (row + 0.5) * cell
+        const sweep = Math.min(1, Math.max(0, ((x + y) * diagonal) / maxExtent))
         thresholds[row * cols + col] = Math.min(
           1,
           sweep * WAVE_BIAS + noise(col, row, seed) * JITTER
@@ -139,7 +128,7 @@ export default function usePixelTransition() {
 
         const step = (now) => {
           const t = Math.min(1, (now - startedAt) / duration)
-          const progress = easeInOutCubic(t)
+          const progress = smootherstep(t)
           let changed = false
 
           for (let idx = 0; idx < total; idx += 1) {

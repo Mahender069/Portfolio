@@ -289,7 +289,7 @@ html.theme-vt *::after {
 }
 
 ::view-transition-new(root) {
-  animation: theme-hold var(--theme-duration, 1050ms) linear both;
+  animation: theme-hold var(--theme-duration, 2150ms) linear both;
   -webkit-mask-image: var(--theme-mask);
   mask-image: var(--theme-mask);
   -webkit-mask-size: 100% 100%;
