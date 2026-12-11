@@ -61,6 +61,7 @@ function DockItem({
   href,
   onClick,
   bouncing = false,
+  themeToggle = false,
 }) {
   const ref = useRef(null)
 
@@ -121,6 +122,7 @@ function DockItem({
       {href ? (
         <motion.a
           href={href}
+          data-theme-toggle={themeToggle ? '' : undefined}
           onClick={(event) => {
             event.preventDefault()
             onClick()
@@ -137,6 +139,7 @@ function DockItem({
       ) : (
         <motion.button
           type="button"
+          data-theme-toggle={themeToggle ? '' : undefined}
           onClick={onClick}
           aria-label={label}
           style={sharedStyle}
@@ -306,6 +309,7 @@ export default function Dock({ onToggleTheme, theme }) {
         label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
         tooltip={theme === 'dark' ? 'Light mode' : 'Dark mode'}
         Icon={ThemeIcon}
+        themeToggle
         onClick={handleThemeClick}
         bouncing={bounce.id === 'theme'}
       />

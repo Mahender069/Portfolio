@@ -4,6 +4,7 @@ import Dock from './components/Dock'
 import MainLayout from './layouts/MainLayout'
 import usePixelTransition from './hooks/usePixelTransition'
 import { playClickSound } from './utils/clickSound'
+import { clearClickPixels, spawnClickPixels } from './utils/clickPixels'
 import Hero from './sections/Hero'
 import Experience from './sections/Experience'
 import Projects from './sections/Projects'
@@ -60,8 +61,18 @@ export default function App() {
       if (!e.isTrusted) return
       playClickSound(e.clientX)
     }
+    const onPointerDown = (e) => {
+      if (!e.isTrusted || e.button !== 0) return
+      if (e.pointerType !== 'mouse' && e.pointerType !== 'pen') return
+      if (e.target?.closest?.('[data-theme-toggle]')) return
+      spawnClickPixels(e.clientX, e.clientY)
+    }
     document.addEventListener('click', onClick, { capture: true })
-    return () => document.removeEventListener('click', onClick, { capture: true })
+    document.addEventListener('pointerdown', onPointerDown, { capture: true })
+    return () => {
+      document.removeEventListener('click', onClick, { capture: true })
+      document.removeEventListener('pointerdown', onPointerDown, { capture: true })
+    }
   }, [])
 
   useEffect(() => {
@@ -105,6 +116,8 @@ export default function App() {
       applyImmediately()
       return
     }
+
+    clearClickPixels()
 
     runPixelTransition({
       applyTheme: () => {
