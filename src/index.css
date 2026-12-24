@@ -69,6 +69,11 @@
     transition: background-color 400ms ease, color 400ms ease;
   }
 
+  #root {
+    position: relative;
+    z-index: 1;
+  }
+
   ::selection {
     background: var(--border);
     color: var(--foreground);

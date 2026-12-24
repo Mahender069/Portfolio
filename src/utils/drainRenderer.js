@@ -50,7 +50,7 @@ export function createDrainRenderer({ onContextLost } = {}) {
   canvas.setAttribute('aria-hidden', 'true')
   canvas.dataset.themeDrain = ''
   canvas.style.cssText =
-    'position:fixed;inset:0;width:100vw;height:100vh;z-index:-1;pointer-events:none;'
+    'position:fixed;inset:0;width:100vw;height:100vh;z-index:0;pointer-events:none;'
 
   const gl = canvas.getContext('webgl', {
     alpha: true,
