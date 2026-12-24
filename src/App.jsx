@@ -1,8 +1,8 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import { flushSync } from 'react-dom'
 import Dock from './components/Dock'
 import MainLayout from './layouts/MainLayout'
-import usePixelTransition from './hooks/usePixelTransition'
+import usePullTransition from './hooks/usePullTransition'
 import { playClickSound } from './utils/clickSound'
 import { clearClickPixels, spawnClickPixels } from './utils/clickPixels'
 import Hero from './sections/Hero'
@@ -38,7 +38,7 @@ function syncTheme(theme) {
 
 export default function App() {
   const [theme, setThemeState] = useState(getInitialTheme)
-  const { run: runPixelTransition } = usePixelTransition()
+  const { run: runPullTransition } = usePullTransition()
 
   useEffect(() => {
     syncTheme(theme)
@@ -100,46 +100,52 @@ export default function App() {
     }
   }, [])
 
-  const toggleTheme = useCallback(() => {
-    const next = theme === 'dark' ? 'light' : 'dark'
-    const root = document.documentElement
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const toggleTheme = useCallback(
+    (event) => {
+      const next = theme === 'dark' ? 'light' : 'dark'
+      const root = document.documentElement
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-    const applyImmediately = () => {
-      root.classList.add('theme-vt')
-      flushSync(() => setThemeState(next))
-      syncTheme(next)
-      requestAnimationFrame(() => root.classList.remove('theme-vt'))
-    }
-
-    if (reduce || typeof document.startViewTransition !== 'function') {
-      applyImmediately()
-      return
-    }
-
-    clearClickPixels()
-
-    runPixelTransition({
-      applyTheme: () => {
+      const applyImmediately = () => {
         root.classList.add('theme-vt')
         flushSync(() => setThemeState(next))
         syncTheme(next)
-      },
-      onDone: () => {
-        root.classList.remove('theme-vt')
-      },
-    })
-  }, [theme, runPixelTransition])
+        requestAnimationFrame(() => root.classList.remove('theme-vt'))
+      }
 
-  return (
-    <>
-      <a
-        href="#content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[200] focus:rounded-lg focus:border focus:border-[var(--border)] focus:bg-[var(--surface)] focus:px-4 focus:py-2 focus:font-mono focus:text-meta focus:text-[var(--foreground)]"
-      >
-        Skip to content
-      </a>
-      <Dock onToggleTheme={toggleTheme} theme={theme} />
+      if (reduce) {
+        applyImmediately()
+        return
+      }
+
+      let x = event?.clientX
+      let y = event?.clientY
+      if (!Number.isFinite(x) || !Number.isFinite(y) || (x === 0 && y === 0)) {
+        const rect = event?.currentTarget?.getBoundingClientRect?.()
+        x = rect ? rect.left + rect.width / 2 : window.innerWidth / 2
+        y = rect ? rect.top + rect.height / 2 : window.innerHeight / 2
+      }
+
+      clearClickPixels()
+
+      runPullTransition({
+        origin: { x, y },
+        applyTheme: () => {
+          root.classList.add('theme-vt')
+          flushSync(() => setThemeState(next))
+          syncTheme(next)
+        },
+        onDone: () => {
+          root.classList.remove('theme-vt')
+        },
+        fallback: applyImmediately,
+      })
+    },
+    [theme, runPullTransition]
+  )
+
+  const page = useMemo(
+    () => (
       <MainLayout>
         <main
           id="content"
@@ -154,6 +160,20 @@ export default function App() {
         </main>
         <Footer />
       </MainLayout>
+    ),
+    []
+  )
+
+  return (
+    <>
+      <a
+        href="#content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[200] focus:rounded-lg focus:border focus:border-[var(--border)] focus:bg-[var(--surface)] focus:px-4 focus:py-2 focus:font-mono focus:text-meta focus:text-[var(--foreground)]"
+      >
+        Skip to content
+      </a>
+      <Dock onToggleTheme={toggleTheme} theme={theme} />
+      {page}
     </>
   )
 }
