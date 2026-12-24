@@ -128,16 +128,29 @@ export default function App() {
 
       clearClickPixels()
 
+      const beginBackground = () => {
+        root.classList.add('theme-vt')
+        document.body.style.backgroundColor = THEME_COLOR[next]
+      }
+
+      const commitTheme = () => {
+        document.body.style.backgroundColor = ''
+        root.classList.remove('theme-vt')
+        flushSync(() => setThemeState(next))
+        syncTheme(next)
+      }
+
+      const abortBackground = () => {
+        document.body.style.backgroundColor = ''
+        root.classList.remove('theme-vt')
+      }
+
       runPullTransition({
         origin: { x, y },
-        applyTheme: () => {
-          root.classList.add('theme-vt')
-          flushSync(() => setThemeState(next))
-          syncTheme(next)
-        },
-        onDone: () => {
-          root.classList.remove('theme-vt')
-        },
+        fromColor: THEME_COLOR[theme],
+        beginBackground,
+        commitTheme,
+        abortBackground,
         fallback: applyImmediately,
       })
     },

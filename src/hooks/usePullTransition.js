@@ -1,26 +1,37 @@
 import { useCallback, useEffect, useRef } from 'react'
-import { captureScreenSnapshot, snapshotSignature } from '../utils/screenSnapshot'
 import { createDrainRenderer } from '../utils/drainRenderer'
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value))
 const DURATION = 1500
+const COMMIT_AT = 0.88
+
+function solidSnapshot(color) {
+  const canvas = document.createElement('canvas')
+  canvas.width = 1
+  canvas.height = 1
+  const ctx = canvas.getContext('2d')
+  if (ctx) {
+    ctx.fillStyle = color
+    ctx.fillRect(0, 0, 1, 1)
+  }
+  const dpr = Math.min(window.devicePixelRatio || 1, 2)
+  const width = window.innerWidth
+  const height = window.innerHeight
+  return {
+    canvas,
+    width,
+    height,
+    dpr,
+    backingWidth: Math.max(1, Math.round(width * dpr)),
+    backingHeight: Math.max(1, Math.round(height * dpr)),
+  }
+}
 
 export default function usePullTransition() {
   const busyRef = useRef(false)
   const cancelRef = useRef(null)
-  const snapshotRef = useRef(null)
   const rendererRef = useRef(null)
   const mountedRef = useRef(false)
-  const primeSeqRef = useRef(0)
-  const scheduledPrimeRef = useRef(null)
-
-  const cancelScheduledPrime = useCallback(() => {
-    const pending = scheduledPrimeRef.current
-    if (!pending) return
-    scheduledPrimeRef.current = null
-    if (pending.type === 'idle') window.cancelIdleCallback?.(pending.id)
-    else window.clearTimeout(pending.id)
-  }, [])
 
   const ensureRenderer = useCallback(() => {
     if (rendererRef.current) return rendererRef.current
@@ -43,47 +54,6 @@ export default function usePullTransition() {
     renderer?.destroy()
   }, [])
 
-  const prime = useCallback(() => {
-    if (!mountedRef.current || busyRef.current) return
-    const seq = ++primeSeqRef.current
-    captureScreenSnapshot()
-      .then((snapshot) => {
-        if (!mountedRef.current || busyRef.current) return
-        if (seq !== primeSeqRef.current) return
-        if (snapshot.signature !== snapshotSignature()) return
-        snapshotRef.current = snapshot
-        const renderer = ensureRenderer()
-        if (renderer) {
-          renderer.setSnapshot(snapshot)
-          renderer.setOrigin(window.innerWidth / 2, window.innerHeight / 2)
-          renderer.render(0)
-        }
-      })
-      .catch(() => {})
-  }, [ensureRenderer])
-
-  const schedulePrime = useCallback(
-    (delay = 0) => {
-      if (!mountedRef.current) return
-      cancelScheduledPrime()
-      const run = () => {
-        scheduledPrimeRef.current = null
-        prime()
-      }
-      if (delay > 0) {
-        scheduledPrimeRef.current = { type: 'timeout', id: window.setTimeout(run, delay) }
-      } else if (typeof window.requestIdleCallback === 'function') {
-        scheduledPrimeRef.current = {
-          type: 'idle',
-          id: window.requestIdleCallback(run, { timeout: 2000 }),
-        }
-      } else {
-        scheduledPrimeRef.current = { type: 'timeout', id: window.setTimeout(run, 500) }
-      }
-    },
-    [prime, cancelScheduledPrime]
-  )
-
   const cancel = useCallback(() => {
     cancelRef.current?.()
   }, [])
@@ -102,46 +72,38 @@ export default function usePullTransition() {
   useEffect(() => {
     mountedRef.current = true
     let disposed = false
-    let scrollTimer = 0
+    let idleId = null
+    let timeoutId = null
 
-    const startInitialPrime = () => {
-      const fonts = document.fonts ? document.fonts.ready : Promise.resolve()
-      fonts.then(() => {
-        if (!disposed) schedulePrime(0)
-      })
+    const prewarm = () => {
+      if (disposed || !mountedRef.current) return
+      const renderer = ensureRenderer()
+      if (renderer) {
+        renderer.setSnapshot(solidSnapshot('#000000'))
+        renderer.setOrigin(window.innerWidth / 2, window.innerHeight / 2)
+        renderer.render(0)
+      }
     }
 
-    if (document.readyState === 'complete') startInitialPrime()
-    else window.addEventListener('load', startInitialPrime, { once: true })
-
-    const onScroll = () => {
-      if (scrollTimer) window.clearTimeout(scrollTimer)
-      scrollTimer = window.setTimeout(() => {
-        scrollTimer = 0
-        schedulePrime(200)
-      }, 100)
+    if (typeof window.requestIdleCallback === 'function') {
+      idleId = window.requestIdleCallback(prewarm, { timeout: 2500 })
+    } else {
+      timeoutId = window.setTimeout(prewarm, 800)
     }
-    const onResize = () => schedulePrime(250)
-
-    window.addEventListener('scroll', onScroll, { passive: true })
-    window.addEventListener('resize', onResize)
 
     return () => {
       disposed = true
-      window.removeEventListener('load', startInitialPrime)
-      window.removeEventListener('scroll', onScroll)
-      window.removeEventListener('resize', onResize)
-      if (scrollTimer) window.clearTimeout(scrollTimer)
       mountedRef.current = false
-      primeSeqRef.current += 1
-      cancelScheduledPrime()
-      snapshotRef.current = null
+      if (idleId && typeof window.cancelIdleCallback === 'function') {
+        window.cancelIdleCallback(idleId)
+      }
+      if (timeoutId) window.clearTimeout(timeoutId)
       destroyRenderer()
     }
-  }, [schedulePrime, cancelScheduledPrime, destroyRenderer])
+  }, [ensureRenderer, destroyRenderer])
 
   const run = useCallback(
-    ({ applyTheme, onDone, fallback, origin }) => {
+    ({ origin, fromColor, beginBackground, commitTheme, abortBackground, fallback }) => {
       if (busyRef.current) return false
 
       const vw = window.innerWidth
@@ -149,14 +111,15 @@ export default function usePullTransition() {
       const hasOrigin = Number.isFinite(origin?.x) && Number.isFinite(origin?.y)
       const x = hasOrigin ? clamp(origin.x, 0, vw) : vw / 2
       const y = hasOrigin ? clamp(origin.y, 0, vh) : vh / 2
+      const color = fromColor || getComputedStyle(document.body).backgroundColor
 
       busyRef.current = true
-      primeSeqRef.current += 1
-      cancelScheduledPrime()
 
       let finished = false
       let rafId = 0
       let drain = null
+      let committed = false
+      let backgroundStarted = false
 
       const cleanup = () => {
         if (rafId) {
@@ -167,6 +130,7 @@ export default function usePullTransition() {
           drain.hide()
           drain = null
         }
+        if (backgroundStarted && !committed) abortBackground?.()
       }
 
       const finish = () => {
@@ -175,8 +139,6 @@ export default function usePullTransition() {
         cleanup()
         cancelRef.current = null
         busyRef.current = false
-        onDone?.()
-        schedulePrime(0)
       }
 
       const fail = () => {
@@ -186,71 +148,51 @@ export default function usePullTransition() {
         cancelRef.current = null
         busyRef.current = false
         fallback?.()
-        schedulePrime(0)
       }
 
-      const abortPending = () => {
-        if (finished) return
-        finished = true
-        cancelRef.current = null
-        busyRef.current = false
-        schedulePrime(0)
-      }
-
-      const begin = (snapshot) => {
+      try {
         drain = ensureRenderer()
-        if (!drain) return false
-        try {
-          drain.setSnapshot(snapshot)
-          drain.setOrigin(x, y)
-          if (!drain.show()) {
-            drain = null
-            return false
-          }
-          drain.render(0)
-          applyTheme?.()
-        } catch (error) {
-          console.error(error)
-          cleanup()
+        if (!drain) {
+          fail()
           return false
         }
-
-        cancelRef.current = finish
-        const start = performance.now()
-        const tick = (now) => {
-          if (finished || !drain) return
-          const t = Math.min(1, (now - start) / DURATION)
-          drain.render(t)
-          if (t < 1) rafId = window.requestAnimationFrame(tick)
-          else finish()
+        drain.setSnapshot(solidSnapshot(color))
+        drain.setOrigin(x, y)
+        if (!drain.show()) {
+          drain = null
+          fail()
+          return false
         }
-        rafId = window.requestAnimationFrame(tick)
-        return true
-      }
-
-      const cached = snapshotRef.current
-      if (cached && cached.signature === snapshotSignature()) {
-        if (begin(cached)) return true
+        drain.render(0)
+        backgroundStarted = true
+        beginBackground?.()
+      } catch (error) {
+        console.error(error)
         fail()
         return false
       }
 
-      cancelRef.current = abortPending
-      captureScreenSnapshot()
-        .then((snapshot) => {
-          if (finished) return
-          if (snapshot.signature !== snapshotSignature()) {
-            fail()
-            return
+      cancelRef.current = finish
+      const start = performance.now()
+      const tick = (now) => {
+        if (finished || !drain) return
+        const t = Math.min(1, (now - start) / DURATION)
+        drain.render(t)
+        if (!committed && t >= COMMIT_AT) {
+          committed = true
+          try {
+            commitTheme?.()
+          } catch (error) {
+            console.error(error)
           }
-          snapshotRef.current = snapshot
-          if (!begin(snapshot)) fail()
-        })
-        .catch(() => fail())
-
+        }
+        if (t < 1) rafId = window.requestAnimationFrame(tick)
+        else finish()
+      }
+      rafId = window.requestAnimationFrame(tick)
       return true
     },
-    [ensureRenderer, schedulePrime, cancelScheduledPrime]
+    [ensureRenderer]
   )
 
   return { run }

@@ -50,7 +50,7 @@ export function createDrainRenderer({ onContextLost } = {}) {
   canvas.setAttribute('aria-hidden', 'true')
   canvas.dataset.themeDrain = ''
   canvas.style.cssText =
-    'position:fixed;inset:0;width:100vw;height:100vh;z-index:2147483647;pointer-events:none;'
+    'position:fixed;inset:0;width:100vw;height:100vh;z-index:-1;pointer-events:none;'
 
   const gl = canvas.getContext('webgl', {
     alpha: true,
@@ -158,8 +158,12 @@ export function createDrainRenderer({ onContextLost } = {}) {
     uploadedCanvas = snapshot.canvas
     width = snapshot.width
     height = snapshot.height
-    canvas.width = snapshot.canvas.width
-    canvas.height = snapshot.canvas.height
+    const backingWidth =
+      snapshot.backingWidth ?? Math.max(1, Math.round(width * (snapshot.dpr || 1)))
+    const backingHeight =
+      snapshot.backingHeight ?? Math.max(1, Math.round(height * (snapshot.dpr || 1)))
+    canvas.width = backingWidth
+    canvas.height = backingHeight
     gl.viewport(0, 0, canvas.width, canvas.height)
     gl.bindTexture(gl.TEXTURE_2D, texture)
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, snapshot.canvas)
@@ -193,8 +197,8 @@ export function createDrainRenderer({ onContextLost } = {}) {
     if (lost) return
     const g = 1.08 * Math.pow(t, 2.2)
     const blur = 56 * Math.pow(t, 2.4)
-    const bright = 1 + 0.55 * t * t
-    const sat = 1 + 0.12 * t * t
+    const bright = 1 + 0.18 * t * t
+    const sat = 1
     const opacity = t > 0.88 ? Math.max(0, 1 - Math.pow((t - 0.88) / 0.12, 1.5)) : 1
     gl.uniform1f(uniforms.u_g, g)
     gl.uniform1f(uniforms.u_blur, blur)
