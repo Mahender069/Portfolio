@@ -17,31 +17,50 @@ uniform float u_blur;
 uniform float u_bright;
 uniform float u_sat;
 uniform float u_opacity;
+uniform float u_scale;
+uniform float u_wave;
+uniform float u_phase;
+const int TAPS = 12;
 void main() {
   vec2 q = vec2(gl_FragCoord.x / u_backing.x, 1.0 - gl_FragCoord.y / u_backing.y) * u_res;
   vec2 d = q - u_origin;
   float rho = length(d);
   vec2 unit = rho > 0.0001 ? d / rho : vec2(0.0);
+
+  vec2 dir = abs(unit);
+  vec2 exitDist = vec2(
+    (unit.x > 0.0 ? u_res.x - q.x : q.x) / max(dir.x, 0.00001),
+    (unit.y > 0.0 ? u_res.y - q.y : q.y) / max(dir.y, 0.00001)
+  );
+  float boundary = min(exitDist.x, exitDist.y);
+
+  float front = u_g * u_R;
+  float wave = u_wave * sin(rho * 0.021 + u_phase);
+  float offset = front + rho * (u_scale - 1.0) + wave;
+  float dist = boundary - offset;
+  float soft = max(u_blur, 0.001);
+  float cover = clamp(dist / soft + 0.5, 0.0, 1.0);
+  float alpha = smoothstep(0.0, 1.0, cover) * u_opacity;
+  if (alpha <= 0.0005) {
+    gl_FragColor = vec4(0.0);
+    return;
+  }
+
+  float edge = 1.0 - smoothstep(0.0, max(u_blur * 2.0, 1.0), dist);
+  float spread = u_blur * mix(0.12, 1.0, edge);
   vec3 acc = vec3(0.0);
   float wsum = 0.0;
-  for (int i = 0; i < 8; i++) {
-    float k = float(i) / 7.0 - 0.5;
-    vec2 src = q + unit * (u_g * u_R + k * u_blur);
-    if (src.x >= 0.0 && src.x <= u_res.x && src.y >= 0.0 && src.y <= u_res.y) {
-      acc += texture2D(u_tex, src / u_res).rgb;
-      wsum += 1.0;
-    }
+  for (int i = 0; i < TAPS; i++) {
+    float k = float(i) / float(TAPS - 1) - 0.5;
+    float w = exp(-k * k * 9.0);
+    vec2 src = clamp(q + unit * (offset + k * spread), vec2(0.0), u_res);
+    acc += texture2D(u_tex, src / u_res).rgb * w;
+    wsum += w;
   }
-  float a = wsum / 8.0;
-  if (wsum > 0.0) {
-    vec3 c = acc / wsum;
-    float l = dot(c, vec3(0.299, 0.587, 0.114));
-    c = mix(vec3(l), c, u_sat) * u_bright;
-    float alpha = a * u_opacity;
-    gl_FragColor = vec4(c * alpha, alpha);
-  } else {
-    gl_FragColor = vec4(0.0);
-  }
+  vec3 c = acc / wsum;
+  float l = dot(c, vec3(0.299, 0.587, 0.114));
+  c = mix(vec3(l), c, u_sat) * u_bright;
+  gl_FragColor = vec4(c * alpha, alpha);
 }
 `
 
@@ -136,6 +155,9 @@ export function createDrainRenderer({ onContextLost } = {}) {
       'u_bright',
       'u_sat',
       'u_opacity',
+      'u_scale',
+      'u_wave',
+      'u_phase',
     ]) {
       uniforms[name] = gl.getUniformLocation(program, name)
     }
@@ -160,6 +182,8 @@ export function createDrainRenderer({ onContextLost } = {}) {
     height = snapshot.height
     canvas.width = snapshot.canvas.width
     canvas.height = snapshot.canvas.height
+    canvas.style.width = `${width}px`
+    canvas.style.height = `${height}px`
     gl.viewport(0, 0, canvas.width, canvas.height)
     gl.bindTexture(gl.TEXTURE_2D, texture)
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, snapshot.canvas)
@@ -189,18 +213,42 @@ export function createDrainRenderer({ onContextLost } = {}) {
     if (canvas.parentNode) canvas.parentNode.removeChild(canvas)
   }
 
+  const smootherstep = (x) => {
+    const c = Math.min(1, Math.max(0, x))
+    return c * c * c * (c * (c * 6 - 15) + 10)
+  }
+
+  const FADE_START = 0.82
+
   const render = (t) => {
     if (lost) return
-    const g = 1.08 * Math.pow(t, 2.2)
-    const blur = 56 * Math.pow(t, 2.4)
-    const bright = 1 + 0.55 * t * t
-    const sat = 1 + 0.12 * t * t
-    const opacity = t > 0.88 ? Math.max(0, 1 - Math.pow((t - 0.88) / 0.12, 1.5)) : 1
+    const progress = Math.min(1, Math.max(0, t))
+    const g = 1.045 * smootherstep(progress)
+    const pulse = Math.max(0, Math.sin(Math.PI * progress))
+    const speed = 16 * progress * progress * (1 - progress) * (1 - progress)
+    const ramp = smootherstep(progress / 0.32)
+    const elastic =
+      Math.exp(-2.8 * progress) *
+      Math.sin(progress * Math.PI * 2.6) *
+      (1 - progress) *
+      ramp
+    const scale = 1 + 0.22 * elastic
+    const squeeze = Math.max(0, scale - 1)
+    const blur = 64 * Math.pow(Math.max(0, speed), 1.25)
+    const wave = 10 * Math.pow(pulse, 1.2)
+    const phase = progress * 16
+    const bright = 1 + 0.32 * Math.pow(pulse, 1.5) + 0.8 * squeeze
+    const sat = 1 + 0.14 * Math.pow(pulse, 1.5) + 0.2 * squeeze
+    const fade = Math.max(0, (progress - FADE_START) / (1 - FADE_START))
+    const opacity = 1 - smootherstep(fade)
     gl.uniform1f(uniforms.u_g, g)
     gl.uniform1f(uniforms.u_blur, blur)
     gl.uniform1f(uniforms.u_bright, bright)
     gl.uniform1f(uniforms.u_sat, sat)
     gl.uniform1f(uniforms.u_opacity, opacity)
+    gl.uniform1f(uniforms.u_scale, scale)
+    gl.uniform1f(uniforms.u_wave, wave)
+    gl.uniform1f(uniforms.u_phase, phase)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
   }
 

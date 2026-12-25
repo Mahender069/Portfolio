@@ -5,19 +5,22 @@ function getDpr() {
   return Math.min(window.devicePixelRatio || 1, 2)
 }
 
+function getViewport() {
+  const root = document.documentElement
+  return {
+    width: root.clientWidth || window.innerWidth,
+    height: root.clientHeight || window.innerHeight,
+  }
+}
+
 function buildSignature(theme, width, height, dpr, scrollY) {
   return `${theme}|${width}x${height}|${dpr}|${Math.round(scrollY)}`
 }
 
 export function snapshotSignature() {
   const theme = document.documentElement.getAttribute('data-theme') || 'light'
-  return buildSignature(
-    theme,
-    window.innerWidth,
-    window.innerHeight,
-    getDpr(),
-    window.scrollY
-  )
+  const { width, height } = getViewport()
+  return buildSignature(theme, width, height, getDpr(), window.scrollY)
 }
 
 function toDataUrl(url) {
@@ -55,6 +58,7 @@ function toDataUrl(url) {
 
 function collectCss() {
   let css = ''
+  const liveHover = window.matchMedia('(hover: hover) and (pointer: fine)').matches
   for (const sheet of Array.from(document.styleSheets)) {
     let rules
     try {
@@ -62,14 +66,22 @@ function collectCss() {
     } catch {
       continue
     }
-    for (const rule of Array.from(rules)) css += `${rule.cssText}\n`
+    for (const rule of Array.from(rules)) {
+      if (
+        liveHover &&
+        rule.type === 4 &&
+        /hover\s*:\s*none/.test(rule.conditionText || rule.media?.mediaText || '')
+      ) {
+        continue
+      }
+      css += `${rule.cssText}\n`
+    }
   }
   return css
 }
 
 export async function captureScreenSnapshot() {
-  const width = window.innerWidth
-  const height = window.innerHeight
+  const { width, height } = getViewport()
   const scrollY = window.scrollY
   const dpr = getDpr()
   const root = document.getElementById('root')
@@ -99,7 +111,12 @@ export async function captureScreenSnapshot() {
     const prop = htmlCs[i]
     if (prop.startsWith('--')) outer.style.setProperty(prop, htmlCs.getPropertyValue(prop))
   }
-  outer.style.cssText += `;position:relative;width:${width}px;height:${height}px;overflow:hidden;background:${bodyCs.backgroundColor};color:${bodyCs.color};font-family:${bodyCs.fontFamily};font-size:${bodyCs.fontSize};line-height:${bodyCs.lineHeight};-webkit-font-smoothing:${bodyCs.webkitFontSmoothing};`
+  const bodyFontSize = parseFloat(bodyCs.fontSize) || 16
+  const lineHeight =
+    bodyCs.lineHeight === 'normal'
+      ? 'normal'
+      : String(parseFloat(bodyCs.lineHeight) / bodyFontSize)
+  outer.style.cssText += `;position:relative;width:${width}px;height:${height}px;overflow:hidden;background:${bodyCs.backgroundColor};color:${bodyCs.color};font-family:${bodyCs.fontFamily};font-size:${bodyCs.fontSize};line-height:${lineHeight};-webkit-font-smoothing:${bodyCs.webkitFontSmoothing};`
 
   const stage = document.createElementNS(htmlNs, 'div')
   stage.style.cssText = `position:absolute;left:0;top:${-scrollY}px;width:${width}px;`
