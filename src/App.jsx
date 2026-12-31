@@ -100,49 +100,41 @@ export default function App() {
     }
   }, [])
 
-  const toggleTheme = useCallback(
-    (event) => {
-      const next = theme === 'dark' ? 'light' : 'dark'
-      const root = document.documentElement
-      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const toggleTheme = useCallback(() => {
+    const next = theme === 'dark' ? 'light' : 'dark'
+    const root = document.documentElement
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-      const applyImmediately = () => {
+    const applyImmediately = () => {
+      root.classList.add('theme-vt')
+      flushSync(() => setThemeState(next))
+      syncTheme(next)
+      requestAnimationFrame(() => root.classList.remove('theme-vt'))
+    }
+
+    if (reduce) {
+      applyImmediately()
+      return
+    }
+
+    const x = Math.random() * window.innerWidth
+    const y = Math.random() * window.innerHeight
+
+    clearClickPixels()
+
+    runPullTransition({
+      origin: { x, y },
+      applyTheme: () => {
         root.classList.add('theme-vt')
         flushSync(() => setThemeState(next))
         syncTheme(next)
-        requestAnimationFrame(() => root.classList.remove('theme-vt'))
-      }
-
-      if (reduce) {
-        applyImmediately()
-        return
-      }
-
-      let x = event?.clientX
-      let y = event?.clientY
-      if (!Number.isFinite(x) || !Number.isFinite(y) || (x === 0 && y === 0)) {
-        const rect = event?.currentTarget?.getBoundingClientRect?.()
-        x = rect ? rect.left + rect.width / 2 : window.innerWidth / 2
-        y = rect ? rect.top + rect.height / 2 : window.innerHeight / 2
-      }
-
-      clearClickPixels()
-
-      runPullTransition({
-        origin: { x, y },
-        applyTheme: () => {
-          root.classList.add('theme-vt')
-          flushSync(() => setThemeState(next))
-          syncTheme(next)
-        },
-        onDone: () => {
-          root.classList.remove('theme-vt')
-        },
-        fallback: applyImmediately,
-      })
-    },
-    [theme, runPullTransition]
-  )
+      },
+      onDone: () => {
+        root.classList.remove('theme-vt')
+      },
+      fallback: applyImmediately,
+    })
+  }, [theme, runPullTransition])
 
   const page = useMemo(
     () => (

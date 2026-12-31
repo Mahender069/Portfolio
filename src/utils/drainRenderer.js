@@ -218,27 +218,27 @@ export function createDrainRenderer({ onContextLost } = {}) {
     return c * c * c * (c * (c * 6 - 15) + 10)
   }
 
-  const FADE_START = 0.82
+  const FADE_START = 0.86
 
   const render = (t) => {
     if (lost) return
     const progress = Math.min(1, Math.max(0, t))
-    const g = 1.045 * smootherstep(progress)
+    const g = 1.04 * smootherstep(progress)
     const pulse = Math.max(0, Math.sin(Math.PI * progress))
-    const speed = 16 * progress * progress * (1 - progress) * (1 - progress)
-    const ramp = smootherstep(progress / 0.32)
+    const speed = 16 * Math.pow(progress, 2.2) * Math.pow(1 - progress, 2.2)
+    const ramp = smootherstep(progress / 0.45)
     const elastic =
-      Math.exp(-2.8 * progress) *
-      Math.sin(progress * Math.PI * 2.6) *
+      Math.exp(-2.3 * progress) *
+      Math.sin(progress * Math.PI * 2) *
       (1 - progress) *
       ramp
-    const scale = 1 + 0.22 * elastic
+    const scale = 1 + 0.13 * elastic
     const squeeze = Math.max(0, scale - 1)
-    const blur = 64 * Math.pow(Math.max(0, speed), 1.25)
-    const wave = 10 * Math.pow(pulse, 1.2)
-    const phase = progress * 16
-    const bright = 1 + 0.32 * Math.pow(pulse, 1.5) + 0.8 * squeeze
-    const sat = 1 + 0.14 * Math.pow(pulse, 1.5) + 0.2 * squeeze
+    const blur = 52 * Math.pow(Math.max(0, speed), 1.4)
+    const wave = 7 * Math.pow(pulse, 1.3)
+    const phase = progress * 10
+    const bright = 1 + 0.22 * Math.pow(pulse, 1.6) + 0.55 * squeeze
+    const sat = 1 + 0.1 * Math.pow(pulse, 1.6) + 0.15 * squeeze
     const fade = Math.max(0, (progress - FADE_START) / (1 - FADE_START))
     const opacity = 1 - smootherstep(fade)
     gl.uniform1f(uniforms.u_g, g)

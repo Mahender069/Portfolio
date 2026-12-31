@@ -3,7 +3,7 @@ import { captureScreenSnapshot, snapshotSignature } from '../utils/screenSnapsho
 import { createDrainRenderer } from '../utils/drainRenderer'
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value))
-const DURATION = 2300
+const DURATION = 3800
 
 export default function usePullTransition() {
   const busyRef = useRef(false)
